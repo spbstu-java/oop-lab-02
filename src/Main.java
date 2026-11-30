@@ -1,6 +1,9 @@
 import java.lang.reflect.Array;
+import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
+import java.util.Arrays;
+import java.util.Comparator;
 
 public final class Main {
     public static void main(String[] args) {
@@ -21,11 +24,9 @@ public final class Main {
                 params[j] = instantiateObject(method.getParameterTypes()[j]);
             }
 
-            for (Object param : params) {
-                if (param == null) {
-                    System.out.println("Null object for parameter in method: " + method.getName());
-                    continue;
-                }
+            if (Arrays.asList(params).contains(null)) {
+                System.out.println("Null object for parameter in method: " + method.getName());
+                continue;
             }
 
             try {
@@ -40,13 +41,25 @@ public final class Main {
             }
         }
     }
+
     private static Object instantiateObject(Class<?> type) {
         try {
             if (type.isPrimitive()) return getDefaultValue(type);
 
-            final var constructor = type.getDeclaredConstructor();
+            // Получаем конструкторы, сортируем их по кол-ву параметров.
+            var constructors = type.getDeclaredConstructors();
+            Arrays.sort(constructors, Comparator.comparingInt(Constructor::getParameterCount));
+            var constructor = constructors[0];
             constructor.setAccessible(true);
-            return constructor.newInstance();
+
+            // Аргументы для конструктора
+            final var parameterTypes = constructor.getParameterTypes();
+            final var args = new Object[parameterTypes.length];
+            for (int i = 0; i < args.length; i++) {
+                args[i] = instantiateObject(parameterTypes[i]);
+            }
+
+            return constructor.newInstance(args);
         } catch (Exception e) {
             System.out.println("Failed to instantiate parameter of type: " + type.getName());
             return null;
