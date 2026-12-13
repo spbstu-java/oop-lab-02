@@ -14,18 +14,14 @@ public class RepeatableService {
 
   @Repeat(3)
   public void get(String text) {
-    RepeatExecutor.run(() -> {
-      completedCalls++;
-      logState("📄 get: " + text);
-    });
+    completedCalls++;
+    logState("📄 get: " + text);
   }
 
   @Repeat
   public void add(int first, int second) {
-    RepeatExecutor.run(() -> {
-      completedCalls++;
-      logState("✍️ add: " + (first + second));
-    });
+    completedCalls++;
+    logState("✍️ add: " + (first + second));
   }
 
   public void runPrivateWork() {
@@ -35,34 +31,26 @@ public class RepeatableService {
 
   @Repeat
   protected void printProtected(String text, int number) {
-    RepeatExecutor.run(() -> {
-      completedCalls++;
-      logState("🔒📄 printProtected: " + text + ", " + number);
-    });
+    completedCalls++;
+    logState("🔒📄 printProtected: " + text + ", " + number);
   }
 
   @Repeat(3)
   protected void inspectProtected(String message, Status requestedStatus, boolean enabled) {
-    RepeatExecutor.run(() -> {
-      completedCalls++;
-      status = status == Status.READY ? Status.DONE : Status.READY;
-      logState("🔒🔎 inspectProtected: " + message + ", requestedStatus=" + requestedStatus
-          + ", enabled=" + enabled);
-    });
+    completedCalls++;
+    status = status == Status.READY ? Status.DONE : Status.READY;
+    logState("🔒🔎 inspectProtected: " + message + ", requestedStatus=" + requestedStatus
+        + ", enabled=" + enabled);
   }
 
   @Repeat(4)
   private void calculatePrivate(double number, Integer count, char symbol) {
-    RepeatExecutor.run(() -> {
-      completedCalls++;
-      logState("🏡🧮 calculatePrivate: " + number + ", " + count + ", " + symbol);
-    });
+    completedCalls++;
+    logState("🏡🧮 calculatePrivate: " + number + ", " + count + ", " + symbol);
   }
 
   @Repeat
   private void printPrivate(String[] texts, int[] numbers) {
-    RepeatExecutor.run(() -> {
-      logState("🏡📄 printPrivate: " + Arrays.toString(texts) + ", " + Arrays.toString(numbers));
-    });
+    logState("🏡📄 printPrivate: " + Arrays.toString(texts) + ", " + Arrays.toString(numbers));
   }
 }
