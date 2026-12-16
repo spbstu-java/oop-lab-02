@@ -1,10 +1,16 @@
 package ru.spbstu.lab2;
 
 import java.lang.reflect.Array;
+import java.lang.reflect.Constructor;
+import java.lang.reflect.Executable;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 public class MethodInvoker {
 
@@ -26,7 +32,7 @@ public class MethodInvoker {
             method.setAccessible(true);
 
             for (int i = 0; i < annotation.value(); i++) {
-                Object[] arguments = createArguments(method);
+                Object[] arguments = createArguments(method, new HashSet<>());
                 Object result = method.invoke(target, arguments);
 
                 results.add(method.getName() + ": " + result);
@@ -36,20 +42,20 @@ public class MethodInvoker {
         return results;
     }
 
-    private Object[] createArguments(Method method)
+    private Object[] createArguments(Executable executable, Set<Class<?>> creatingTypes)
             throws ReflectiveOperationException {
 
-        Class<?>[] types = method.getParameterTypes();
+        Class<?>[] types = executable.getParameterTypes();
         Object[] arguments = new Object[types.length];
 
         for (int i = 0; i < types.length; i++) {
-            arguments[i] = createArgument(types[i]);
+            arguments[i] = createArgument(types[i], creatingTypes);
         }
 
         return arguments;
     }
 
-    private Object createArgument(Class<?> type)
+    private Object createArgument(Class<?> type, Set<Class<?>> creatingTypes)
             throws ReflectiveOperationException {
 
         if (type == String.class) {
@@ -100,6 +106,38 @@ public class MethodInvoker {
             }
         }
 
-        return type.getConstructor().newInstance();
+        return createObject(type, creatingTypes);
+    }
+
+    private Object createObject(Class<?> type, Set<Class<?>> creatingTypes)
+            throws ReflectiveOperationException {
+
+        if (!creatingTypes.add(type)) {
+            throw new ReflectiveOperationException("Циклическая зависимость: " + type.getName());
+        }
+
+        try {
+            Constructor<?>[] constructors = type.getDeclaredConstructors();
+            Arrays.sort(constructors, Comparator.comparingInt(Constructor::getParameterCount));
+            ReflectiveOperationException failure = new ReflectiveOperationException("Не удалось создать объект: " + type.getName());
+            for (Constructor<?> constructor : constructors) {
+                try {
+                    if (!constructor.trySetAccessible()) {
+                        continue;
+                    }
+                    Object[] arguments = createArguments(constructor, creatingTypes);
+
+                    return constructor.newInstance(arguments);
+
+                } catch (ReflectiveOperationException | SecurityException e) {
+                    failure.addSuppressed(e);
+                }
+            }
+
+            throw failure;
+
+        } finally {
+            creatingTypes.remove(type);
+        }
     }
 }

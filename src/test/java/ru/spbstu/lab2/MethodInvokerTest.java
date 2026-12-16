@@ -80,4 +80,84 @@ class MethodInvokerTest {
             return text + " " + number + " " + active;
         }
     }
+
+
+    @Test
+    void createsObjectWithoutDefaultConstructor()
+            throws ReflectiveOperationException {
+
+        List<String> results = invoker.invokeAnnotatedMethods(new ConstructorMethods());
+
+        assertEquals(List.of("describe: Test 10"), results);
+    }
+
+    @Test
+    void triesAlternativeConstructor()
+            throws ReflectiveOperationException {
+
+        List<String> results = invoker.invokeAnnotatedMethods(new AlternativeMethods());
+
+        assertEquals(List.of("describe: Test 10"), results);
+    }
+
+    @Test
+    void rejectsCircularConstructorDependency() {
+        assertThrows(ReflectiveOperationException.class, () -> invoker.invokeAnnotatedMethods(new CircularMethods()));
+    }
+
+    private static class ConstructorMethods {
+
+        @Repeat(1)
+        private String describe(Person person) {
+            return person.name + " " + person.age;
+        }
+    }
+
+    private static class Person {
+
+        private final String name;
+        private final int age;
+
+        public Person(String name, int age) {
+            this.name = name;
+            this.age = age;
+        }
+    }
+
+    private static class AlternativeMethods {
+
+        @Repeat(1)
+        private String describe(AlternativePerson person) {
+            return person.name + " " + person.age;
+        }
+    }
+
+    private static class AlternativePerson {
+
+        private final String name;
+        private final int age;
+
+        public AlternativePerson(AlternativePerson person) {
+            this(person.name, person.age);
+        }
+
+        public AlternativePerson(String name, int age) {
+            this.name = name;
+            this.age = age;
+        }
+    }
+
+    private static class CircularMethods {
+
+        @Repeat(1)
+        private void execute(CircularObject object) {
+        }
+    }
+
+    private static class CircularObject {
+
+        public CircularObject(CircularObject object) {
+        }
+    }
+
 }
