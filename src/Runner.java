@@ -1,39 +1,36 @@
 package lab02.src;
+import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
 
 public class Runner {
     private final Object target;
+    private final ArgumentFactory factory = new ArgumentFactory();
     public Runner(Object target) {
         this.target = target;
     }
 
-    public void run() throws Exception {
+    public void run() {
         for (Method m : target.getClass().getDeclaredMethods()) {
             Invoke ann = m.getAnnotation(Invoke.class);
-            if (ann == null) continue;
-            m.setAccessible(true);
-            Object[] args = buildArgs(m);
-            System.out.println("Вызов метода: " + m.getName() + " (" + ann.count() + ")");
-            for (int i = 0; i < ann.count(); i++)
-                m.invoke(target, args);
-        }
-    }
+            if (ann == null) continue;            
+            
+            int mod = m.getModifiers();
+            if (!Modifier.isProtected(mod) && !Modifier.isPrivate(mod)) continue;
 
-    /** Автоподбор аргументов **/
-    private Object[] buildArgs(Method m) {
-        Class<?>[] types = m.getParameterTypes();
-        Object[] args = new Object[types.length];
-        
-        for (int i = 0; i < types.length; i++) {
-            if (types[i] == String.class) 
-                args[i] = "hi";
-            else if (types[i] == int.class || types[i] == Integer.class) 
-                args[i] = 16;
-            else if (types[i] == double.class || types[i] == Double.class) 
-                args[i] = 3.14;
-            else 
-                throw new RuntimeException("Неизвестный тип: " + types[i]);
+            try {
+                if (!m.trySetAccessible()) {
+                    System.err.println("Нет доступа к методу: " + m.getName());
+                    continue;
+                }
+                System.out.println("Вызов метода: " + m.getName() + " (" + ann.count() + ")");
+                for (int i = 0; i < ann.count(); i++)
+                    m.invoke(target, factory.createArguments(m.getParameterTypes()));
+            } catch (InvocationTargetException e) {
+                System.err.println("  ! Исключение внутри метода: " + e.getCause());
+            } catch (ReflectiveOperationException e) {
+                System.err.println("  ! Ошибка: " + e.getMessage());
+            }
         }
-        return args;
     }
 }
