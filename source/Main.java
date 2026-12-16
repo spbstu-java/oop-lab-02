@@ -1,6 +1,10 @@
+import java.lang.reflect.Array;
+import java.lang.reflect.Constructor;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
+import java.util.Arrays;
+import java.util.Comparator;
 
 public class Main {
     public static void main(String[] args) {
@@ -35,35 +39,60 @@ public class Main {
 
             Class<?>[] types = method.getParameterTypes();
             for (int count = 0; count < repeat.value(); count++) {
-                Object[] arguments = new Object[types.length];
-                for (int index = 0; index < types.length; index++) {
-                    arguments[index] = argumentFor(types[index], method);
-                }
+                Object[] arguments = argumentFor(types);
                 method.invoke(target, arguments);
             }
         }
     }
 
-    private static Object argumentFor(Class<?> type, Method method) throws Exception {
-        if (type == int.class) {
-            return 42;
+    private static Object[] argumentFor(Class<?>[] types) throws Exception {
+        Object[] values = new Object[types.length];
+        for (int index = 0; index < types.length; index++) {
+            values[index] = createParameter(types[index]);
         }
-        if (type == long.class) {
-            return 100L;
+        return values;
+    }
+
+    private static Object createParameter(Class<?> type) throws Exception {
+        if (type.isPrimitive()) {
+            return Array.get(Array.newInstance(type, 1), 0);
         }
-        if (type == double.class) {
-            return 2.5;
+        if (type.isArray()) {
+            return Array.newInstance(type.getComponentType(), 0);
         }
-        if (type == boolean.class) {
-            return true;
+        if (type.isEnum()) {
+            Object[] constants = type.getEnumConstants();
+            if (constants.length > 0) {
+                return constants[0];
+            }
+            throw new Exception("В перечислении " + type.getTypeName() + " нет значений.");
         }
-        if (type == String.class) {
-            return "пример";
+        if (type.isInterface() || Modifier.isAbstract(type.getModifiers())) {
+            throw new Exception("Для типа " + type.getTypeName()
+                    + " нужен объект конкретного класса.");
         }
-        if (type == ExampleMethods.Item.class) {
-            return new ExampleMethods.Item("образец");
+
+        Constructor<?>[] constructors = type.getDeclaredConstructors();
+        Arrays.sort(constructors, Comparator.comparingInt(Constructor::getParameterCount));
+
+        Exception lastFailure = null;
+        for (Constructor<?> constructor : constructors) {
+            try {
+                if (constructor.trySetAccessible()) {
+                    Object[] values = argumentFor(constructor.getParameterTypes());
+                    return constructor.newInstance(values);
+                }
+            } catch (Exception exception) {
+                lastFailure = exception;
+            }
         }
-        throw new Exception("Не задан аргумент типа " + type.getTypeName()
-                + " для метода " + method.toGenericString());
+
+        Throwable cause = lastFailure instanceof InvocationTargetException invocation
+                ? invocation.getCause() : lastFailure;
+        String message = "Не удалось создать аргумент типа " + type.getTypeName();
+        if (cause == null) {
+            throw new Exception(message + ". Нет доступного конструктора.");
+        }
+        throw new Exception(message + ". " + cause, cause);
     }
 }
